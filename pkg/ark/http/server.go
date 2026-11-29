@@ -102,7 +102,7 @@ func (s *Server) Start(p *ark.Process) error {
 
 	listener, err := net.Listen("tcp", s.Cfg.Address)
 	if err != nil {
-		err = utils.UnwrapOpError(err, "listen")
+		err = utils.UnwrapStdError(err, "listen")
 		return fmt.Errorf("cannot listen on %q: %w", s.Cfg.Address, err)
 	}
 	s.listener = listener
