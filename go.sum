@@ -21,8 +21,8 @@ github.com/stretchr/testify v1.12.1 h1:EuwCh5fleGS7H32xRwO3wRGT7DxrDhLAT6FF8MpWD
 github.com/stretchr/testify v1.12.1/go.mod h1:MDEgiDPPsNp5cuIrHPPCyornHKgEVbtFUmoNlxoYthg=
 go.n16f.net/check v0.0.0-20261119000905-54ccb2537adf h1:KH1f9El/I70yAknjV10pWC0PkiZctM0Tr5r+OYDuIhg=
 go.n16f.net/check v0.0.0-20261119000905-54ccb2537adf/go.mod h1:hu4rRK85NYUrAakG0evdk0Re9Hi3+1v2j+4zHyfdfGk=
-go.n16f.net/pp v0.0.0-20261221145028-4286c9d65afa h1:0qJOGKRFrXW5ijpMOzBmVQZ1Vxd+5Qvn+FKFYPPwg08=
-go.n16f.net/pp v0.0.0-20261221145028-4286c9d65afa/go.mod h1:jdAtEoSvCgVw2l2BAZdUkw30gv7/J1wMUNlngLNasmI=
+go.n16f.net/pp v0.0.0-20261221182928-4667dc62c494 h1:3+d1+fQS/lRPWV6ZhEQHgEpZ2gQapuLOFCL4HZWpcQc=
+go.n16f.net/pp v0.0.0-20261221182928-4667dc62c494/go.mod h1:DlIb+VCjIUlqQAZ0kpiME6+WHxC7rDq2bWDYBAWOqHI=
 go.yaml.in/yaml/v3 v3.0.5 h1:N6y/pJk8buWs9NY5ERU2HSMfm+IuD/OtfdAnq6kESPw=
 go.yaml.in/yaml/v3 v3.0.5/go.mod h1:HVTZu1O7/Vkt2N+BFy8Zza+lnLsABggaTM2ZpNIGuKg=
 golang.org/x/sync v0.25.0 h1:dJnifr0nMV8/SBnBvdo4eSGGnrc3O4FFx6IqvtLcmRs=
