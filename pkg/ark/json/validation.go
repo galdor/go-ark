@@ -425,6 +425,30 @@ func checkObject(value any) bool {
 	return !reflect.ValueOf(value).IsZero()
 }
 
+func (v *Validator) CheckRegularFilePath(token any, path string) bool {
+	if !v.CheckStringNotEmpty(token, path) {
+		return false
+	}
+
+	info, err := os.Stat(path)
+	if err != nil {
+		if errors.Is(err, fs.ErrNotExist) {
+			v.AddError(token, "file_not_found", "file not found")
+			return false
+		}
+
+		v.AddError(token, "error", "cannot stat file %v", err)
+		return false
+	}
+
+	if !info.Mode().Perm().IsRegular() {
+		v.AddError(token, "not_a_regular_file", "file is not a regular file")
+		return false
+	}
+
+	return true
+}
+
 func (v *Validator) CheckDirectoryPath(token any, path string) bool {
 	if !v.CheckStringNotEmpty(token, path) {
 		return false
