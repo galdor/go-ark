@@ -189,12 +189,11 @@ func (s *Server) Route(
 				msg := fmt.Sprintf("panic: %s\n%s", valueString, trace)
 				msg = strings.TrimRight(msg, "\n")
 
-				if h.ConnectionHijacked() {
-					h.Log.Error("%s", msg)
-					return
-				}
+				h.Log.Error("%s", msg)
 
-				h.ReplyInternalError(500, "%s", msg)
+				if !h.ConnectionHijacked() && !h.ResponseSent() {
+					h.ReplyInternalError(500, "%s", msg)
+				}
 			}
 		}()
 

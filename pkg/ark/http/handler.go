@@ -93,6 +93,11 @@ func (h *Handler) ConnectionHijacked() bool {
 	return w.Hijacked
 }
 
+func (h *Handler) ResponseSent() bool {
+	w := h.ResponseWriter.(*ResponseWriter)
+	return w.Status > 0
+}
+
 func (h *Handler) logRequest() {
 	if h.Options.DisableAccessLog {
 		return
