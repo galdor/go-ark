@@ -497,7 +497,7 @@ func (h *Handler) WriteJSONSSE(id, event string, value any) error {
 func (h *Handler) WriteSSEError(code, format string, args ...any) error {
 	msg := strings.TrimRight(fmt.Sprintf(format, args...), "\n")
 	err := JSONError{Code: code, Message: msg}
-	return h.WriteJSONSSE("", "error", &err)
+	return h.WriteJSONSSE("", "ark.error", &err)
 }
 
 func (h *Handler) WriteSSEInternalError(format string, args ...any) error {
@@ -509,5 +509,5 @@ func (h *Handler) WriteSSEInternalError(format string, args ...any) error {
 	}
 
 	err := JSONError{Code: "internal_error", Message: msg}
-	return h.WriteJSONSSE("", "error", &err)
+	return h.WriteJSONSSE("", "ark.error", &err)
 }
