@@ -184,6 +184,11 @@ func (h *Handler) SSEInt64LastEventId() (int64, error) {
 	return i64, nil
 }
 
+func (h *Handler) AddCookie(cookie *http.Cookie) {
+	header := h.ResponseWriter.Header()
+	header.Add("Set-Cookie", cookie.String())
+}
+
 func (h *Handler) RequestData() ([]byte, error) {
 	data, err := ioutil.ReadAll(h.Request.Body)
 	if err != nil {
@@ -219,11 +224,6 @@ func (h *Handler) JSONRequestData(dest any) error {
 	}
 
 	return nil
-}
-
-func (h *Handler) AddCookie(cookie *http.Cookie) {
-	header := h.ResponseWriter.Header()
-	header.Add("Set-Cookie", cookie.String())
 }
 
 func (h *Handler) Reply(status int, r io.Reader) {
