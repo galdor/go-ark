@@ -408,6 +408,22 @@ func (h *Handler) Flush() error {
 	return nil
 }
 
+func (h *Handler) SetReadTimeout(delay time.Duration) {
+	h.SetReadDeadline(time.Now().Add(delay))
+}
+
+func (h *Handler) SetReadDeadline(deadline time.Time) {
+	h.ResponseController.SetReadDeadline(deadline)
+}
+
+func (h *Handler) SetWriteTimeout(delay time.Duration) {
+	h.SetWriteDeadline(time.Now().Add(delay))
+}
+
+func (h *Handler) SetWriteDeadline(deadline time.Time) {
+	h.ResponseController.SetWriteDeadline(deadline)
+}
+
 func (h *Handler) ReplySSE() error {
 	header := h.ResponseWriter.Header()
 	header.Set("Content-Type", "text/event-stream")
