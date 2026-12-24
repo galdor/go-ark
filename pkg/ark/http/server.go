@@ -186,14 +186,16 @@ func (s *Server) Route(
 			if v := recover(); v != nil {
 				valueString := utils.RecoverValueString(v)
 				trace := utils.StackTrace(2, 20, true)
+
 				msg := fmt.Sprintf("panic: %s\n%s", valueString, trace)
 				msg = strings.TrimRight(msg, "\n")
 
-				h.Log.Error("%s", msg)
-
-				if !h.ConnectionHijacked() && !h.ResponseSent() {
-					h.ReplyInternalError(500, "%s", msg)
+				if h.ConnectionHijacked() || h.ResponseSent() {
+					h.Log.Error("%s", msg)
+					return
 				}
+
+				h.ReplyInternalError(500, "%s", msg)
 			}
 		}()
 

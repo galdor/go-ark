@@ -38,6 +38,11 @@ func (w *ResponseWriter) WriteHeader(status int) {
 	w.w.WriteHeader(status)
 }
 
+// Used by nethttp.ResponseController.
+func (w *ResponseWriter) Unwrap() nethttp.ResponseWriter {
+	return w.w
+}
+
 func (w *ResponseWriter) Hijack() (net.Conn, *bufio.ReadWriter, error) {
 	hijacker, ok := w.w.(nethttp.Hijacker)
 	if !ok {

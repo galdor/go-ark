@@ -23,12 +23,14 @@ import (
 	"go.n16f.net/ark/pkg/ark/utils"
 )
 
-// Assumes that the hash is SHA1 (40 characters).
-var filePathCacheBustingRE = regexp.MustCompile(
-	`^(.+)\.(?:[a-z0-9]{40})\.([A-Za-z0-9]{1,5})$`)
-
 var (
 	contextKeyHandler contextKey = struct{}{}
+
+	// Assumes that the hash is SHA1 (40 characters).
+	filePathCacheBustingRE = regexp.MustCompile(
+		`^(.+)\.(?:[a-z0-9]{40})\.([A-Za-z0-9]{1,5})$`)
+
+	sseNewlines = strings.NewReplacer("\r\n", "\n", "\r", "\n")
 )
 
 type Handler struct {
@@ -160,6 +162,26 @@ func (h *Handler) Base64QueryParameterString(name string) (string, error) {
 	}
 
 	return string(value), nil
+}
+
+func (h *Handler) SSELastEventId() string {
+	return h.Request.Header.Get("Last-Event-ID")
+}
+
+func (h *Handler) SSEInt64LastEventId() (int64, error) {
+	s := h.SSELastEventId()
+	if s == "" {
+		return 0, nil
+	}
+
+	i64, err := strconv.ParseInt(s, 10, 64)
+	if err != nil || i64 < 1 {
+		err = errors.New("invalid SSE last event id")
+		h.ReplyError(400, "invalid_sse_last_event_id", "%v", err)
+		return 0, err
+	}
+
+	return i64, nil
 }
 
 func (h *Handler) RequestData() ([]byte, error) {
@@ -364,4 +386,87 @@ func (h *Handler) ReplyFile(filePath string) {
 	header.Set("X-Request-ID", h.RequestId)
 
 	http.ServeContent(h.ResponseWriter, h.Request, filePath, modTime, body)
+}
+
+func (h *Handler) ReplySSE() {
+	header := h.ResponseWriter.Header()
+	header.Set("Content-Type", "text/event-stream")
+	header.Set("Cache-Control", "no-cache")
+
+	// Note that in Javascript, EventSource treats any non-200 status as an
+	// error, including other 2xx status codes.
+	h.Reply(200, nil)
+	h.ResponseWriter.(http.Flusher).Flush()
+}
+
+func (h *Handler) WriteSSE(id, event, data string) error {
+	var buf bytes.Buffer
+
+	if id != "" {
+		buf.WriteString("id: ")
+		buf.WriteString(id)
+		buf.WriteByte('\n')
+	}
+
+	if event != "" {
+		buf.WriteString("event: ")
+		buf.WriteString(event)
+		buf.WriteByte('\n')
+	}
+
+	data = strings.TrimRight(data, "\r\n")
+	lines := strings.SplitSeq(sseNewlines.Replace(data), "\n")
+	for line := range lines {
+		buf.WriteString("data: ")
+		buf.WriteString(strings.TrimRight(line, "\r"))
+		buf.WriteByte('\n')
+	}
+
+	buf.WriteByte('\n')
+
+	if _, err := io.Copy(h.ResponseWriter, &buf); err != nil {
+		return err
+	}
+
+	h.ResponseWriter.(http.Flusher).Flush()
+	return nil
+}
+
+func (h *Handler) WriteSSEComment(comment string) error {
+	line := ": " + comment + "\n"
+	if _, err := h.ResponseWriter.Write([]byte(line)); err != nil {
+		return err
+	}
+
+	h.ResponseWriter.(http.Flusher).Flush()
+	return nil
+}
+
+func (h *Handler) WriteJSONSSE(id, event string, value any) error {
+	data, err := json.Encode(value)
+	if err != nil {
+		err2 := fmt.Errorf("cannot encode JSON event data: %w", err)
+		h.Log.Error("%v", err2)
+		return err2
+	}
+
+	return h.WriteSSE(id, event, string(data))
+}
+
+func (h *Handler) WriteSSEError(code, format string, args ...any) {
+	msg := strings.TrimRight(fmt.Sprintf(format, args...), "\n")
+	err := JSONError{Code: code, Message: msg}
+	h.WriteJSONSSE("", "error", &err)
+}
+
+func (h *Handler) WriteSSEInternalError(format string, args ...any) {
+	msg := strings.TrimRight(fmt.Sprintf(format, args...), "\n")
+	h.Log.Error("internal error: %s", msg)
+
+	if !h.Server.Cfg.ShowInternalErrors {
+		msg = "internal error"
+	}
+
+	err := JSONError{Code: "internal_error", Message: msg}
+	h.WriteJSONSSE("", "error", &err)
 }
