@@ -38,7 +38,7 @@ func (w *ResponseWriter) WriteHeader(status int) {
 	w.w.WriteHeader(status)
 }
 
-// Used by nethttp.ResponseController.
+// Used by the response controller.
 func (w *ResponseWriter) Unwrap() nethttp.ResponseWriter {
 	return w.w
 }
@@ -56,9 +56,4 @@ func (w *ResponseWriter) Hijack() (net.Conn, *bufio.ReadWriter, error) {
 	}
 
 	return conn, rw, err
-}
-
-func (w *ResponseWriter) Flush() {
-	f := w.w.(nethttp.Flusher)
-	f.Flush()
 }

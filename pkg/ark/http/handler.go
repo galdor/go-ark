@@ -34,11 +34,12 @@ var (
 )
 
 type Handler struct {
-	Log            *log.Logger
-	Server         *Server
-	Options        *RouteOptions
-	Request        *http.Request
-	ResponseWriter http.ResponseWriter
+	Log                *log.Logger
+	Server             *Server
+	Options            *RouteOptions
+	Request            *http.Request
+	ResponseWriter     http.ResponseWriter
+	ResponseController *http.ResponseController
 
 	Method        string
 	PathPattern   string
@@ -226,7 +227,7 @@ func (h *Handler) JSONRequestData(dest any) error {
 	return nil
 }
 
-func (h *Handler) Reply(status int, r io.Reader) {
+func (h *Handler) Reply(status int, r io.Reader) error {
 	header := h.ResponseWriter.Header()
 	header.Set("X-Request-ID", h.RequestId)
 
@@ -234,28 +235,31 @@ func (h *Handler) Reply(status int, r io.Reader) {
 
 	if r != nil {
 		if _, err := io.Copy(h.ResponseWriter, r); err != nil {
-			h.Log.Error("cannot write response: %v", err)
-			return
+			err2 := fmt.Errorf("cannot write response: %w", err)
+			h.Log.Error("%v", err2)
+			return err2
 		}
 	}
+
+	return nil
 }
 
-func (h *Handler) ReplyEmpty(status int) {
-	h.Reply(status, nil)
+func (h *Handler) ReplyEmpty(status int) error {
+	return h.Reply(status, nil)
 }
 
-func (h *Handler) ReplyRedirect(status int, uri string) {
+func (h *Handler) ReplyRedirect(status int, uri string) error {
 	header := h.ResponseWriter.Header()
 	header.Set("Location", uri)
 
-	h.Reply(status, nil)
+	return h.Reply(status, nil)
 }
 
-func (h *Handler) ReplyText(status int, body string) {
+func (h *Handler) ReplyText(status int, body string) error {
 	header := h.ResponseWriter.Header()
 	header.Set("Content-Type", "text/plain;charset=UTF-8")
 
-	h.Reply(status, strings.NewReader(body))
+	return h.Reply(status, strings.NewReader(body))
 }
 
 type Template interface {
@@ -264,48 +268,54 @@ type Template interface {
 
 func (h *Handler) ReplyTemplate(
 	status int, tpl Template, name string, data any,
-) {
+) error {
 	header := h.ResponseWriter.Header()
 	header.Set("Content-Type", "text/html;charset=UTF-8")
 
 	var buf bytes.Buffer
 	if err := tpl.ExecuteTemplate(&buf, name, data); err != nil {
-		h.ReplyInternalError(500, "cannot render template: %v", err)
-		return
+		err2 := fmt.Errorf("cannot render template: %w", err)
+		h.ReplyInternalError(500, "%v", err2)
+		return err2
 	}
 
-	h.Reply(status, &buf)
+	return h.Reply(status, &buf)
 }
 
-func (h *Handler) ReplyJSON(status int, value any) {
+func (h *Handler) ReplyJSON(status int, value any) error {
 	header := h.ResponseWriter.Header()
 	header.Set("Content-Type", "application/json")
 
 	var buf bytes.Buffer
 
 	opts := json.EncodingOptions{Indent: true}
+
 	if err := json.EncodeToWithOptions(value, &buf, opts); err != nil {
-		h.Log.Error("cannot encode JSON data: %v", err)
-		h.ResponseWriter.WriteHeader(500)
-		return
+		err2 := fmt.Errorf("cannot encode JSON data: %w", err)
+		h.Log.Error("%v", err2)
+		return err2
 	}
 
 	buf.WriteByte('\n')
 
-	h.Reply(status, &buf)
+	return h.Reply(status, &buf)
 }
 
-func (h *Handler) ReplyJSONFast(status int, value any) {
+func (h *Handler) ReplyJSONFast(status int, value any) error {
 	header := h.ResponseWriter.Header()
 	header.Set("Content-Type", "application/json")
 
-	h.ResponseWriter.WriteHeader(status)
+	if err := h.Reply(status, nil); err != nil {
+		return err
+	}
 
 	if err := json.EncodeTo(value, h.ResponseWriter); err != nil {
-		h.Log.Error("cannot write JSON response: %v", err)
-		h.ResponseWriter.WriteHeader(500)
-		return
+		err2 := fmt.Errorf("cannot write JSON response: %w", err)
+		h.Log.Error("%v", err2)
+		return err2
 	}
+
+	return nil
 }
 
 func (h *Handler) ReplyError(status int, code, format string, args ...any) {
@@ -388,15 +398,28 @@ func (h *Handler) ReplyFile(filePath string) {
 	http.ServeContent(h.ResponseWriter, h.Request, filePath, modTime, body)
 }
 
-func (h *Handler) ReplySSE() {
+func (h *Handler) Flush() error {
+	if err := h.ResponseController.Flush(); err != nil {
+		err2 := fmt.Errorf("cannot flush: %w", err)
+		h.Log.Error("%v", err2)
+		return err2
+	}
+
+	return nil
+}
+
+func (h *Handler) ReplySSE() error {
 	header := h.ResponseWriter.Header()
 	header.Set("Content-Type", "text/event-stream")
 	header.Set("Cache-Control", "no-cache")
 
 	// Note that in Javascript, EventSource treats any non-200 status as an
 	// error, including other 2xx status codes.
-	h.Reply(200, nil)
-	h.ResponseWriter.(http.Flusher).Flush()
+	if err := h.Reply(200, nil); err != nil {
+		return err
+	}
+
+	return h.Flush()
 }
 
 func (h *Handler) WriteSSE(id, event, data string) error {
@@ -425,27 +448,29 @@ func (h *Handler) WriteSSE(id, event, data string) error {
 	buf.WriteByte('\n')
 
 	if _, err := io.Copy(h.ResponseWriter, &buf); err != nil {
-		return err
+		err2 := fmt.Errorf("cannot write data: %w", err)
+		h.Log.Error("%v", err2)
+		return err2
 	}
 
-	h.ResponseWriter.(http.Flusher).Flush()
-	return nil
+	return h.Flush()
 }
 
 func (h *Handler) WriteSSEComment(comment string) error {
 	line := ": " + comment + "\n"
 	if _, err := h.ResponseWriter.Write([]byte(line)); err != nil {
-		return err
+		err2 := fmt.Errorf("cannot write data: %w", err)
+		h.Log.Error("%v", err2)
+		return err2
 	}
 
-	h.ResponseWriter.(http.Flusher).Flush()
-	return nil
+	return h.Flush()
 }
 
 func (h *Handler) WriteJSONSSE(id, event string, value any) error {
 	data, err := json.Encode(value)
 	if err != nil {
-		err2 := fmt.Errorf("cannot encode JSON event data: %w", err)
+		err2 := fmt.Errorf("cannot encode JSON event data: %v", err)
 		h.Log.Error("%v", err2)
 		return err2
 	}
@@ -453,13 +478,13 @@ func (h *Handler) WriteJSONSSE(id, event string, value any) error {
 	return h.WriteSSE(id, event, string(data))
 }
 
-func (h *Handler) WriteSSEError(code, format string, args ...any) {
+func (h *Handler) WriteSSEError(code, format string, args ...any) error {
 	msg := strings.TrimRight(fmt.Sprintf(format, args...), "\n")
 	err := JSONError{Code: code, Message: msg}
-	h.WriteJSONSSE("", "error", &err)
+	return h.WriteJSONSSE("", "error", &err)
 }
 
-func (h *Handler) WriteSSEInternalError(format string, args ...any) {
+func (h *Handler) WriteSSEInternalError(format string, args ...any) error {
 	msg := strings.TrimRight(fmt.Sprintf(format, args...), "\n")
 	h.Log.Error("internal error: %s", msg)
 
@@ -468,5 +493,5 @@ func (h *Handler) WriteSSEInternalError(format string, args ...any) {
 	}
 
 	err := JSONError{Code: "internal_error", Message: msg}
-	h.WriteJSONSSE("", "error", &err)
+	return h.WriteJSONSSE("", "error", &err)
 }

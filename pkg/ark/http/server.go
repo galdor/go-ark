@@ -162,11 +162,15 @@ func (s *Server) Main() error {
 }
 
 func (s *Server) ServeHTTP(w http.ResponseWriter, req *http.Request) {
+	responseWriter := NewResponseWriter(w)
+	responseController := http.NewResponseController(responseWriter)
+
 	h := Handler{
-		Server:         s,
-		Options:        &RouteOptions{},
-		Request:        req,
-		ResponseWriter: NewResponseWriter(w),
+		Server:             s,
+		Options:            &RouteOptions{},
+		Request:            req,
+		ResponseWriter:     responseWriter,
+		ResponseController: responseController,
 	}
 
 	processOpts := ark.ProcessOptions{Inline: true, Unlinked: true}
