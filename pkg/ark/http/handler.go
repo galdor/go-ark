@@ -398,6 +398,22 @@ func (h *Handler) ReplyFile(filePath string) {
 	http.ServeContent(h.ResponseWriter, h.Request, filePath, modTime, body)
 }
 
+func (h *Handler) WriteJSONLine(value any) error {
+	if err := json.EncodeTo(value, h.ResponseWriter); err != nil {
+		err2 := fmt.Errorf("cannot write JSON data: %w", err)
+		h.Log.Error("%v", err2)
+		return err2
+	}
+
+	if _, err := h.ResponseWriter.Write([]byte{'\n'}); err != nil {
+		err2 := fmt.Errorf("cannot write data: %w", err)
+		h.Log.Error("%v", err2)
+		return err2
+	}
+
+	return h.Flush()
+}
+
 func (h *Handler) Flush() error {
 	if err := h.ResponseController.Flush(); err != nil {
 		err2 := fmt.Errorf("cannot flush: %w", err)
